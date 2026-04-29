@@ -37,7 +37,7 @@ def get_sport(sport_id):
     is_registered = Registration.query.filter_by(
         user_id=current_user.id,
         sport_id=sport_id
-    ).filter(Registration.status != 'cancelled').first() is not None
+    ).filter(Registration.status.in_(['pending', 'confirmed'])).first() is not None
     
     sport_dict = sport.to_dict()
     sport_dict['is_registered'] = is_registered

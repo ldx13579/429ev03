@@ -38,6 +38,7 @@ class Sport(db.Model):
     location = db.Column(db.String(100))
     description = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    version = db.Column(db.Integer, default=0, nullable=False)  # 乐观锁版本号
     
     registrations = db.relationship('Registration', backref='sport', lazy='dynamic')
     

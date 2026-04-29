@@ -28,7 +28,7 @@ def create_registration():
     existing = Registration.query.filter_by(
         user_id=current_user.id,
         sport_id=sport.id
-    ).filter(Registration.status != 'cancelled').first()
+    ).filter(Registration.status.in_(['pending', 'confirmed'])).first()
     
     if existing:
         return jsonify({'error': '您已报名该项目'}), 400
@@ -74,7 +74,7 @@ def update_registration(reg_id):
         existing = Registration.query.filter_by(
             user_id=current_user.id,
             sport_id=new_sport.id
-        ).filter(Registration.status != 'cancelled').first()
+        ).filter(Registration.status.in_(['pending', 'confirmed'])).first()
         
         if existing:
             return jsonify({'error': '您已报名该新项目'}), 400

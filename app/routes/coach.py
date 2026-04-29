@@ -58,9 +58,42 @@ def approve_registration(reg_id):
     if sport.is_full():
         return jsonify({'error': '该项目名额已满'}), 400
     
-    registration.status = 'confirmed'
-    registration.generate_registration_number()
-    db.session.commit()
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            current_version = sport.version
+            
+            if sport.is_full():
+                return jsonify({'error': '该项目名额已满'}), 400
+            
+            registration.status = 'confirmed'
+            registration.generate_registration_number()
+            
+            update_result = db.session.query(Sport).filter(
+                Sport.id == sport.id,
+                Sport.version == current_version
+            ).update({
+                'version': current_version + 1
+            }, synchronize_session=False)
+            
+            if update_result == 0:
+                db.session.rollback()
+                if attempt < max_retries - 1:
+                    db.session.refresh(sport)
+                    continue
+                else:
+                    return jsonify({'error': '操作过于频繁，请稍后重试'}), 409
+            
+            db.session.commit()
+            break
+            
+        except Exception as e:
+            db.session.rollback()
+            if attempt < max_retries - 1:
+                db.session.refresh(sport)
+                continue
+            else:
+                return jsonify({'error': '操作失败，请稍后重试'}), 500
     
     return jsonify({
         'message': '报名审核通过',
@@ -112,7 +145,7 @@ def change_registration_sport(reg_id):
     existing = Registration.query.filter_by(
         user_id=registration.user_id,
         sport_id=new_sport.id
-    ).filter(Registration.status != 'cancelled').first()
+    ).filter(Registration.status.in_(['pending', 'confirmed'])).first()
     
     if existing:
         return jsonify({'error': '该运动员已报名新项目'}), 400
@@ -139,7 +172,7 @@ def export_registrations():
     
     registrations_list = Registration.query.filter(
         Registration.user_id.in_(athlete_ids),
-        Registration.status != 'cancelled'
+        Registration.status == 'confirmed'
     ).all()
     
     wb = Workbook()
