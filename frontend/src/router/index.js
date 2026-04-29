@@ -34,6 +34,31 @@ const routes = [
         path: 'registrations',
         name: 'AthleteRegistrations',
         component: () => import('../views/athlete/Registrations.vue')
+      },
+      {
+        path: 'results',
+        name: 'AthleteResults',
+        component: () => import('../views/athlete/Results.vue')
+      },
+      {
+        path: 'standings',
+        name: 'AthleteStandings',
+        component: () => import('../views/athlete/Standings.vue')
+      },
+      {
+        path: 'announcements',
+        name: 'AthleteAnnouncements',
+        component: () => import('../views/athlete/Announcements.vue')
+      },
+      {
+        path: 'messages',
+        name: 'AthleteMessages',
+        component: () => import('../views/athlete/Messages.vue')
+      },
+      {
+        path: 'declaration',
+        name: 'AthleteDeclaration',
+        component: () => import('../views/athlete/Declaration.vue')
       }
     ]
   },
@@ -57,6 +82,26 @@ const routes = [
         path: 'sports',
         name: 'CoachSports',
         component: () => import('../views/coach/Sports.vue')
+      },
+      {
+        path: 'results',
+        name: 'CoachResults',
+        component: () => import('../views/coach/Results.vue')
+      },
+      {
+        path: 'standings',
+        name: 'CoachStandings',
+        component: () => import('../views/coach/Standings.vue')
+      },
+      {
+        path: 'announcements',
+        name: 'CoachAnnouncements',
+        component: () => import('../views/coach/Announcements.vue')
+      },
+      {
+        path: 'messages',
+        name: 'CoachMessages',
+        component: () => import('../views/coach/Messages.vue')
       }
     ]
   },

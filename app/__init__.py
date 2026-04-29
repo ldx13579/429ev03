@@ -28,6 +28,21 @@ def create_app(config_class=Config):
     from app.routes.coach import coach as coach_blueprint
     app.register_blueprint(coach_blueprint, url_prefix='/api/coach')
     
+    from app.routes.results import results as results_blueprint
+    app.register_blueprint(results_blueprint, url_prefix='/api/results')
+    
+    from app.routes.standings import standings as standings_blueprint
+    app.register_blueprint(standings_blueprint, url_prefix='/api/standings')
+    
+    from app.routes.announcements import announcements as announcements_blueprint
+    app.register_blueprint(announcements_blueprint, url_prefix='/api/announcements')
+    
+    from app.routes.messages import messages as messages_blueprint
+    app.register_blueprint(messages_blueprint, url_prefix='/api/messages')
+    
+    from app.routes.declarations import declarations as declarations_blueprint
+    app.register_blueprint(declarations_blueprint, url_prefix='/api/declarations')
+    
     return app
 
 from app.models import User

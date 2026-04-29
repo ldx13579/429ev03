@@ -17,6 +17,10 @@
           <el-icon><HomeFilled /></el-icon>
           <span>首页</span>
         </el-menu-item>
+        <el-menu-item index="/athlete/declaration">
+          <el-icon><EditPen /></el-icon>
+          <span>参赛声明</span>
+        </el-menu-item>
         <el-menu-item index="/athlete/sports">
           <el-icon><List /></el-icon>
           <span>浏览项目</span>
@@ -24,6 +28,23 @@
         <el-menu-item index="/athlete/registrations">
           <el-icon><Document /></el-icon>
           <span>我的报名</span>
+        </el-menu-item>
+        <el-menu-item index="/athlete/results">
+          <el-icon><Trophy /></el-icon>
+          <span>我的成绩</span>
+        </el-menu-item>
+        <el-menu-item index="/athlete/standings">
+          <el-icon><Medal /></el-icon>
+          <span>奖牌榜</span>
+        </el-menu-item>
+        <el-menu-item index="/athlete/announcements">
+          <el-icon><Bell /></el-icon>
+          <span>公告通知</span>
+        </el-menu-item>
+        <el-menu-item index="/athlete/messages">
+          <el-icon><ChatDotRound /></el-icon>
+          <span>消息中心</span>
+          <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="msg-badge" />
         </el-menu-item>
       </el-menu>
     </el-aside>
@@ -47,23 +68,42 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Trophy, HomeFilled, List, Document, UserFilled, SwitchButton } from '@element-plus/icons-vue'
-import { authApi } from '../api'
+import { Trophy, HomeFilled, List, Document, UserFilled, SwitchButton, EditPen, Medal, Bell, ChatDotRound } from '@element-plus/icons-vue'
+import { authApi, messagesApi } from '../api'
 
 const route = useRoute()
 const router = useRouter()
 
 const userInfo = ref(null)
+const unreadCount = ref(0)
+let unreadTimer = null
 
 const activeMenu = computed(() => route.path)
+
+const fetchUnreadCount = async () => {
+  try {
+    const res = await messagesApi.getUnreadCount()
+    unreadCount.value = res.data.unread_count
+  } catch (e) {
+    console.error('获取未读消息数失败:', e)
+  }
+}
 
 onMounted(() => {
   const storedUser = localStorage.getItem('user')
   if (storedUser) {
     userInfo.value = JSON.parse(storedUser)
+  }
+  fetchUnreadCount()
+  unreadTimer = setInterval(fetchUnreadCount, 30000)
+})
+
+onUnmounted(() => {
+  if (unreadTimer) {
+    clearInterval(unreadTimer)
   }
 })
 
@@ -142,5 +182,11 @@ const handleLogout = async () => {
 .main {
   background-color: #f0f2f5;
   padding: 20px;
+}
+
+.msg-badge {
+  position: absolute;
+  top: 8px;
+  right: 20px;
 }
 </style>

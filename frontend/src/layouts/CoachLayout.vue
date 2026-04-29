@@ -21,9 +21,26 @@
           <el-icon><DocumentChecked /></el-icon>
           <span>报名审核</span>
         </el-menu-item>
+        <el-menu-item index="/coach/results">
+          <el-icon><Edit /></el-icon>
+          <span>成绩录入</span>
+        </el-menu-item>
+        <el-menu-item index="/coach/standings">
+          <el-icon><Medal /></el-icon>
+          <span>奖牌榜</span>
+        </el-menu-item>
         <el-menu-item index="/coach/sports">
           <el-icon><List /></el-icon>
           <span>项目管理</span>
+        </el-menu-item>
+        <el-menu-item index="/coach/announcements">
+          <el-icon><Bell /></el-icon>
+          <span>公告管理</span>
+        </el-menu-item>
+        <el-menu-item index="/coach/messages">
+          <el-icon><ChatDotRound /></el-icon>
+          <span>消息中心</span>
+          <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="msg-badge" />
         </el-menu-item>
       </el-menu>
     </el-aside>
@@ -47,23 +64,42 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Trophy, HomeFilled, DocumentChecked, List, SwitchButton } from '@element-plus/icons-vue'
-import { authApi } from '../api'
+import { Trophy, HomeFilled, DocumentChecked, List, SwitchButton, Edit, Medal, Bell, ChatDotRound } from '@element-plus/icons-vue'
+import { authApi, messagesApi } from '../api'
 
 const route = useRoute()
 const router = useRouter()
 
 const userInfo = ref(null)
+const unreadCount = ref(0)
+let unreadTimer = null
 
 const activeMenu = computed(() => route.path)
+
+const fetchUnreadCount = async () => {
+  try {
+    const res = await messagesApi.getUnreadCount()
+    unreadCount.value = res.data.unread_count
+  } catch (e) {
+    console.error('获取未读消息数失败:', e)
+  }
+}
 
 onMounted(() => {
   const storedUser = localStorage.getItem('user')
   if (storedUser) {
     userInfo.value = JSON.parse(storedUser)
+  }
+  fetchUnreadCount()
+  unreadTimer = setInterval(fetchUnreadCount, 30000)
+})
+
+onUnmounted(() => {
+  if (unreadTimer) {
+    clearInterval(unreadTimer)
   }
 })
 
@@ -142,5 +178,11 @@ const handleLogout = async () => {
 .main {
   background-color: #f0f2f5;
   padding: 20px;
+}
+
+.msg-badge {
+  position: absolute;
+  top: 8px;
+  right: 20px;
 }
 </style>

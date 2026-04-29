@@ -49,4 +49,49 @@ export const coachApi = {
   getAthletes: () => api.get('/coach/athletes')
 }
 
+export const resultsApi = {
+  getSportRegistrations: (sportId) => api.get(`/results/sports/${sportId}/registrations`),
+  enterResult: (data) => api.post('/results/enter', data),
+  calculateRanks: (sportId) => api.post(`/results/sports/${sportId}/calculate-ranks`),
+  confirmResult: (resultId) => api.post(`/results/confirm/${resultId}`),
+  getSportResults: (sportId) => api.get(`/results/sports/${sportId}`),
+  getMyResults: () => api.get('/results/my-results'),
+  getResultDetail: (resultId) => api.get(`/results/${resultId}`)
+}
+
+export const standingsApi = {
+  getTeamStandings: () => api.get('/standings/team'),
+  getMedalCount: () => api.get('/standings/medal-count'),
+  getAthletePoints: () => api.get('/standings/athlete-points'),
+  getSportsSummary: () => api.get('/standings/sports-summary'),
+  recalculate: () => api.post('/standings/recalculate')
+}
+
+export const announcementsApi = {
+  getAnnouncements: () => api.get('/announcements'),
+  getAnnouncement: (id) => api.get(`/announcements/${id}`),
+  createAnnouncement: (data) => api.post('/announcements', data),
+  updateAnnouncement: (id, data) => api.put(`/announcements/${id}`, data),
+  deleteAnnouncement: (id) => api.delete(`/announcements/${id}`),
+  getTypes: () => api.get('/announcements/types'),
+  getAllAdmin: () => api.get('/announcements/admin')
+}
+
+export const messagesApi = {
+  getMessages: (isRead) => api.get('/messages', { params: { is_read: isRead } }),
+  getUnreadCount: () => api.get('/messages/unread-count'),
+  getMessage: (id) => api.get(`/messages/${id}`),
+  markAsRead: (id) => api.post(`/messages/mark-read/${id}`),
+  markAllAsRead: () => api.post('/messages/mark-all-read'),
+  deleteMessage: (id) => api.post(`/messages/delete/${id}`),
+  sendMessage: (data) => api.post('/messages/send', data)
+}
+
+export const declarationsApi = {
+  getMyDeclaration: () => api.get('/declarations/my'),
+  signDeclaration: () => api.post('/declarations/sign'),
+  getStatus: () => api.get('/declarations/status'),
+  checkRequired: () => api.get('/declarations/check-required')
+}
+
 export default api
