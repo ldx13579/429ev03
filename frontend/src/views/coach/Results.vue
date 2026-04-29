@@ -47,6 +47,7 @@
                 v-model="scope.row.score"
                 placeholder="输入成绩"
                 size="small"
+                :disabled="scope.row.result?.status === 'confirmed'"
                 @blur="handleScoreChange(scope.row)"
               />
             </template>
@@ -60,6 +61,7 @@
                 :precision="2"
                 placeholder="用于排序"
                 style="width: 100%"
+                :disabled="scope.row.result?.status === 'confirmed'"
               />
             </template>
           </el-table-column>
@@ -68,6 +70,7 @@
               <el-switch
                 v-model="scope.row.is_record"
                 size="small"
+                :disabled="scope.row.result?.status === 'confirmed'"
               />
             </template>
           </el-table-column>
@@ -166,7 +169,10 @@ const handleSportChange = async () => {
 }
 
 const handleScoreChange = async (row) => {
-  if (!row.score) return
+  if (row.result?.status === 'confirmed') {
+    ElMessage.warning('该成绩已确认，无法修改')
+    return
+  }
 
   try {
     await resultsApi.enterResult({
@@ -175,7 +181,10 @@ const handleScoreChange = async (row) => {
       score_numeric: row.score_numeric,
       is_record: row.is_record
     })
+    ElMessage.success('成绩已保存')
   } catch (error) {
+    const errorMsg = error.response?.data?.error || '保存成绩失败'
+    ElMessage.error(errorMsg)
     console.error('保存成绩失败:', error)
   }
 }

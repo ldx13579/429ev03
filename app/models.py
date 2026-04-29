@@ -221,8 +221,6 @@ class TeamStanding(db.Model):
     def recalculate_all():
         from sqlalchemy import func
         
-        TeamStanding.query.delete()
-        
         results = Result.query.filter(
             Result.status == 'confirmed',
             Result.total_points > 0
@@ -249,25 +247,45 @@ class TeamStanding(db.Model):
             elif result.medal_type == 'bronze':
                 unit_stats[unit]['bronze_count'] += 1
         
-        standings = []
-        for unit, stats in unit_stats.items():
-            standing = TeamStanding(
-                unit=unit,
-                total_points=stats['total_points'],
-                gold_count=stats['gold_count'],
-                silver_count=stats['silver_count'],
-                bronze_count=stats['bronze_count'],
-                total_medals=stats['gold_count'] + stats['silver_count'] + stats['bronze_count']
-            )
-            standings.append(standing)
+        existing_standings = {s.unit: s for s in TeamStanding.query.all()}
         
-        standings.sort(key=lambda x: (-x.total_points, -x.gold_count, -x.silver_count, -x.bronze_count))
-        for i, standing in enumerate(standings, 1):
+        standings_list = []
+        for unit, stats in unit_stats.items():
+            if unit in existing_standings:
+                standing = existing_standings[unit]
+                standing.total_points = stats['total_points']
+                standing.gold_count = stats['gold_count']
+                standing.silver_count = stats['silver_count']
+                standing.bronze_count = stats['bronze_count']
+                standing.total_medals = stats['gold_count'] + stats['silver_count'] + stats['bronze_count']
+            else:
+                standing = TeamStanding(
+                    unit=unit,
+                    total_points=stats['total_points'],
+                    gold_count=stats['gold_count'],
+                    silver_count=stats['silver_count'],
+                    bronze_count=stats['bronze_count'],
+                    total_medals=stats['gold_count'] + stats['silver_count'] + stats['bronze_count']
+                )
+                db.session.add(standing)
+            standings_list.append(standing)
+        
+        for unit in existing_standings:
+            if unit not in unit_stats:
+                standing = existing_standings[unit]
+                standing.total_points = 0
+                standing.gold_count = 0
+                standing.silver_count = 0
+                standing.bronze_count = 0
+                standing.total_medals = 0
+                standings_list.append(standing)
+        
+        standings_list.sort(key=lambda x: (-x.total_points, -x.gold_count, -x.silver_count, -x.bronze_count))
+        for i, standing in enumerate(standings_list, 1):
             standing.rank = i
-            db.session.add(standing)
         
         db.session.commit()
-        return standings
+        return standings_list
     
     def to_dict(self):
         return {

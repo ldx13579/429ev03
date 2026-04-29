@@ -60,17 +60,29 @@ def enter_result():
     
     score = data.get('score', '')
     score_numeric = data.get('score_numeric')
-    if score_numeric is not None:
+    
+    if score_numeric is not None and score_numeric != '':
         try:
-            score_numeric = float(score_numeric)
-        except:
-            score_numeric = None
+            if isinstance(score_numeric, str) and score_numeric.strip() == '':
+                score_numeric = None
+            else:
+                score_numeric = float(score_numeric)
+        except (ValueError, TypeError):
+            return jsonify({'error': '成绩格式无效，请输入有效的数字'}), 400
     
     if existing_result:
+        if existing_result.status == 'confirmed':
+            return jsonify({'error': '该成绩已确认，无法修改'}), 400
+        
         existing_result.score = score
         existing_result.score_numeric = score_numeric
         existing_result.is_record = data.get('is_record', False)
         existing_result.status = 'pending'
+        existing_result.rank = None
+        existing_result.points = 0
+        existing_result.record_bonus = 0
+        existing_result.total_points = 0
+        existing_result.medal_type = None
     else:
         result = Result(
             registration_id=registration_id,
@@ -79,14 +91,19 @@ def enter_result():
             score=score,
             score_numeric=score_numeric,
             is_record=data.get('is_record', False),
-            status='pending'
+            status='pending',
+            rank=None,
+            points=0,
+            record_bonus=0,
+            total_points=0,
+            medal_type=None
         )
         db.session.add(result)
     
     db.session.commit()
     
     return jsonify({
-        'message': '成绩录入成功'
+        'message': '成绩录入成功，请执行「计算排名」操作'
     })
 
 @results.route('/sports/<int:sport_id>/calculate-ranks', methods=['POST'])
@@ -112,6 +129,10 @@ def calculate_ranks(sport_id):
         reverse=is_higher_better
     )
     
+    results_without_score.sort(
+        key=lambda x: x.registration.created_at if x.registration else x.created_at
+    )
+    
     current_rank = 1
     for i, result in enumerate(results_with_score):
         if i > 0:
@@ -122,17 +143,20 @@ def calculate_ranks(sport_id):
         result.rank = current_rank
         result.calculate_points()
     
-    max_rank = max([r.rank for r in results_with_score]) if results_with_score else 0
+    valid_count = len(results_with_score)
     for result in results_without_score:
-        max_rank += 1
-        result.rank = max_rank
-        result.calculate_points()
+        result.rank = valid_count + 1 if valid_count > 0 else 1
+        result.points = 0
+        result.record_bonus = 0
+        result.total_points = 0
+        result.medal_type = None
     
     db.session.commit()
     
     return jsonify({
         'message': '排名计算完成',
-        'total': len(pending_results)
+        'total_valid': len(results_with_score),
+        'total_no_score': len(results_without_score)
     })
 
 @results.route('/confirm/<int:result_id>', methods=['POST'])
