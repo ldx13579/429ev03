@@ -43,6 +43,12 @@ def create_app(config_class=Config):
     from app.routes.declarations import declarations as declarations_blueprint
     app.register_blueprint(declarations_blueprint, url_prefix='/api/declarations')
     
+    from app.routes.checkin import checkin as checkin_blueprint
+    app.register_blueprint(checkin_blueprint, url_prefix='/api/checkin')
+    
+    from app.routes.team_registrations import team_registrations as team_registrations_blueprint
+    app.register_blueprint(team_registrations_blueprint, url_prefix='/api/team-registrations')
+    
     return app
 
 from app.models import User

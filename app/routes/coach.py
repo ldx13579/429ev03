@@ -68,6 +68,7 @@ def approve_registration(reg_id):
             
             registration.status = 'confirmed'
             registration.generate_registration_number()
+            registration.generate_checkin_token()
             
             update_result = db.session.query(Sport).filter(
                 Sport.id == sport.id,

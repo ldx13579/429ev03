@@ -171,13 +171,20 @@ def confirm_result(result_id):
     if result.rank is None:
         return jsonify({'error': '请先计算排名'}), 400
     
+    sport = Sport.query.get(result.sport_id)
+    if sport and sport.checkin_required:
+        registration = Registration.query.get(result.registration_id)
+        if registration and not registration.is_checked_in:
+            return jsonify({
+                'error': '该运动员未检录，成绩无效。请先完成检录。'
+            }), 400
+    
     result.status = 'confirmed'
     db.session.commit()
     
     TeamStanding.recalculate_all()
     
     user = User.query.get(result.user_id)
-    sport = Sport.query.get(result.sport_id)
     if user and sport:
         medal_text = ''
         if result.medal_type == 'gold':

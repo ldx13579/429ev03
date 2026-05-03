@@ -102,6 +102,11 @@ const routes = [
         path: 'messages',
         name: 'CoachMessages',
         component: () => import('../views/coach/Messages.vue')
+      },
+      {
+        path: 'checkin',
+        name: 'CoachCheckIn',
+        component: () => import('../views/coach/CheckIn.vue')
       }
     ]
   },

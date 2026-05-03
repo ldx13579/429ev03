@@ -33,15 +33,19 @@ class User(UserMixin, db.Model):
 class Sport(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
-    category = db.Column(db.String(50), nullable=False)  # 田径、游泳、球类等
+    category = db.Column(db.String(50), nullable=False)
     max_participants = db.Column(db.Integer, nullable=False)
     event_time = db.Column(db.DateTime, nullable=False)
     location = db.Column(db.String(100))
     description = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    version = db.Column(db.Integer, default=0, nullable=False)  # 乐观锁版本号
+    version = db.Column(db.Integer, default=0, nullable=False)
+    is_relay = db.Column(db.Boolean, default=False)
+    max_units = db.Column(db.Integer, default=1)
+    checkin_required = db.Column(db.Boolean, default=True)
     
     registrations = db.relationship('Registration', backref='sport', lazy='dynamic')
+    team_registrations = db.relationship('TeamRegistration', backref='sport', lazy='dynamic')
     
     def current_participants(self):
         return Registration.query.filter_by(
@@ -52,25 +56,44 @@ class Sport(db.Model):
     def is_full(self):
         return self.current_participants() >= self.max_participants
     
+    def is_unpopular(self):
+        if self.max_participants == 0:
+            return False
+        return (self.current_participants() / self.max_participants) < 0.3
+    
     def to_dict(self):
+        current = self.current_participants()
+        max_p = self.max_participants
+        percentage = round((current / max_p) * 100, 1) if max_p > 0 else 0
+        
         return {
             'id': self.id,
             'name': self.name,
             'category': self.category,
-            'max_participants': self.max_participants,
-            'current_participants': self.current_participants(),
+            'max_participants': max_p,
+            'current_participants': current,
             'is_full': self.is_full(),
+            'is_unpopular': self.is_unpopular(),
+            'percentage': percentage,
             'event_time': self.event_time.strftime('%Y-%m-%d %H:%M') if self.event_time else None,
             'location': self.location,
-            'description': self.description
+            'description': self.description,
+            'is_relay': self.is_relay,
+            'max_units': self.max_units,
+            'checkin_required': self.checkin_required
         }
 
 class Registration(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     sport_id = db.Column(db.Integer, db.ForeignKey('sport.id'), nullable=False)
-    status = db.Column(db.String(20), default='pending')  # pending, confirmed, cancelled, rejected
+    team_registration_id = db.Column(db.Integer, db.ForeignKey('team_registration.id'))
+    status = db.Column(db.String(20), default='pending')
     registration_number = db.Column(db.String(20), unique=True)
+    is_checked_in = db.Column(db.Boolean, default=False)
+    checked_in_at = db.Column(db.DateTime)
+    checkin_token = db.Column(db.String(64), unique=True)
+    unit_share = db.Column(db.Float, default=1.0)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -84,9 +107,18 @@ class Registration(db.Model):
             count = Registration.query.filter_by(status='confirmed').count() + 1
             self.registration_number = f"{year}{unit_initial}{count:06d}"
     
+    def generate_checkin_token(self):
+        import secrets
+        import hashlib
+        if not self.checkin_token and self.status == 'confirmed':
+            raw_token = secrets.token_urlsafe(32)
+            self.checkin_token = hashlib.sha256(f"{self.id}{raw_token}{datetime.utcnow()}".encode()).hexdigest()[:32]
+    
     def to_dict(self):
         user = User.query.get(self.user_id)
         sport = Sport.query.get(self.sport_id)
+        team_reg = TeamRegistration.query.get(self.team_registration_id) if self.team_registration_id else None
+        
         return {
             'id': self.id,
             'user_id': self.user_id,
@@ -95,8 +127,67 @@ class Registration(db.Model):
             'sport_id': self.sport_id,
             'sport_name': sport.name if sport else None,
             'sport_category': sport.category if sport else None,
+            'is_relay': sport.is_relay if sport else False,
+            'team_registration_id': self.team_registration_id,
+            'team_name': team_reg.team_name if team_reg else None,
             'status': self.status,
             'registration_number': self.registration_number,
+            'is_checked_in': self.is_checked_in,
+            'checked_in_at': self.checked_in_at.strftime('%Y-%m-%d %H:%M') if self.checked_in_at else None,
+            'checkin_token': self.checkin_token,
+            'unit_share': self.unit_share,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None,
+            'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M') if self.updated_at else None
+        }
+
+class TeamRegistration(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    sport_id = db.Column(db.Integer, db.ForeignKey('sport.id'), nullable=False)
+    team_name = db.Column(db.String(100))
+    combined_unit_name = db.Column(db.String(200))
+    relay_number = db.Column(db.String(20), unique=True)
+    status = db.Column(db.String(20), default='pending')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    registrations = db.relationship('Registration', backref='team_registration', lazy='dynamic')
+    
+    def generate_relay_number(self):
+        if not self.relay_number and self.status == 'confirmed':
+            year = datetime.utcnow().year
+            sport = Sport.query.get(self.sport_id)
+            category_initial = sport.category[0] if sport and sport.category else 'R'
+            count = TeamRegistration.query.filter_by(status='confirmed').count() + 1
+            self.relay_number = f"{year}{category_initial}{count:05d}"
+    
+    def get_units(self):
+        regs = self.registrations.filter_by(status='confirmed').all()
+        units = list(set([User.query.get(r.user_id).unit for r in regs if r.user_id]))
+        return units
+    
+    def get_unit_shares(self):
+        units = self.get_units()
+        if not units:
+            return {}
+        
+        share = 1.0 / len(units)
+        return {unit: share for unit in units}
+    
+    def to_dict(self):
+        sport = Sport.query.get(self.sport_id)
+        units = self.get_units()
+        unit_shares = self.get_unit_shares()
+        
+        return {
+            'id': self.id,
+            'sport_id': self.sport_id,
+            'sport_name': sport.name if sport else None,
+            'team_name': self.team_name,
+            'combined_unit_name': self.combined_unit_name,
+            'relay_number': self.relay_number,
+            'units': units,
+            'unit_shares': unit_shares,
+            'status': self.status,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M') if self.created_at else None,
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M') if self.updated_at else None
         }
@@ -227,11 +318,8 @@ class TeamStanding(db.Model):
         ).all()
         
         unit_stats = {}
-        for result in results:
-            user = User.query.get(result.user_id)
-            if not user:
-                continue
-            unit = user.unit
+        
+        def add_unit_stats(unit, points, medal_type):
             if unit not in unit_stats:
                 unit_stats[unit] = {
                     'total_points': 0,
@@ -239,13 +327,36 @@ class TeamStanding(db.Model):
                     'silver_count': 0,
                     'bronze_count': 0
                 }
-            unit_stats[unit]['total_points'] += result.total_points
-            if result.medal_type == 'gold':
+            unit_stats[unit]['total_points'] += points
+            if medal_type == 'gold':
                 unit_stats[unit]['gold_count'] += 1
-            elif result.medal_type == 'silver':
+            elif medal_type == 'silver':
                 unit_stats[unit]['silver_count'] += 1
-            elif result.medal_type == 'bronze':
+            elif medal_type == 'bronze':
                 unit_stats[unit]['bronze_count'] += 1
+        
+        for result in results:
+            reg = Registration.query.get(result.registration_id)
+            if not reg:
+                continue
+            
+            if reg.team_registration_id:
+                team_reg = TeamRegistration.query.get(reg.team_registration_id)
+                if team_reg:
+                    unit_shares = team_reg.get_unit_shares()
+                    if unit_shares:
+                        share_count = len(unit_shares)
+                        points_per_unit = int(result.total_points / share_count)
+                        medal_count_per_unit = 1 if share_count == 1 else 0
+                        
+                        for unit, share in unit_shares.items():
+                            add_unit_stats(unit, points_per_unit, result.medal_type if medal_count_per_unit else None)
+                    continue
+            
+            user = User.query.get(result.user_id)
+            if not user:
+                continue
+            add_unit_stats(user.unit, result.total_points, result.medal_type)
         
         existing_standings = {s.unit: s for s in TeamStanding.query.all()}
         

@@ -38,7 +38,19 @@
         </el-table-column>
         <el-table-column prop="created_at" label="报名时间" width="160" />
         <el-table-column prop="updated_at" label="最后更新" width="160" />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="检录状态" width="120">
+          <template #default="scope">
+            <template v-if="scope.row.status === 'confirmed'">
+              <el-tag :type="scope.row.is_checked_in ? 'success' : 'warning'" size="small">
+                {{ scope.row.is_checked_in ? '已检录' : '未检录' }}
+              </el-tag>
+            </template>
+            <template v-else>
+              <span class="text-muted">-</span>
+            </template>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="250" fixed="right">
           <template #default="scope">
             <template v-if="scope.row.status === 'pending'">
               <el-button type="primary" size="small" link @click="showModifyDialog(scope.row)">
@@ -51,6 +63,9 @@
             <template v-else-if="scope.row.status === 'confirmed'">
               <el-button type="primary" size="small" link @click="showRegDetail(scope.row)">
                 查看详情
+              </el-button>
+              <el-button type="warning" size="small" link @click="showQRCode(scope.row)">
+                检录二维码
               </el-button>
             </template>
             <template v-else-if="scope.row.status === 'rejected'">
@@ -95,7 +110,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="detailDialogVisible" title="报名详情" width="500px">
+    <el-dialog v-model="detailDialogVisible" title="报名详情" width="550px">
       <el-descriptions :column="1" border v-if="selectedReg">
         <el-descriptions-item label="参赛号">
           <span class="reg-number-detail">
@@ -112,11 +127,48 @@
             {{ getStatusText(selectedReg.status) }}
           </el-tag>
         </el-descriptions-item>
+        <el-descriptions-item label="检录状态">
+          <template v-if="selectedReg.status === 'confirmed'">
+            <el-tag :type="selectedReg.is_checked_in ? 'success' : 'warning'">
+              {{ selectedReg.is_checked_in ? '已检录' : '未检录' }}
+            </el-tag>
+            <span v-if="selectedReg.checked_in_at" style="margin-left: 10px; color: #909399;">
+              检录时间: {{ selectedReg.checked_in_at }}
+            </span>
+          </template>
+          <span v-else class="text-muted">-</span>
+        </el-descriptions-item>
         <el-descriptions-item label="报名时间">{{ selectedReg.created_at }}</el-descriptions-item>
         <el-descriptions-item label="审核时间">{{ selectedReg.updated_at }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
+        <el-button v-if="selectedReg?.status === 'confirmed'" type="warning" @click="showQRCode(selectedReg); detailDialogVisible = false">
+          查看检录二维码
+        </el-button>
         <el-button @click="detailDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="qrDialogVisible" title="检录二维码" width="400px">
+      <div class="qr-dialog-content" v-if="qrReg">
+        <div class="qr-header">
+          <h3>{{ qrReg.sport_name }}</h3>
+          <p class="athlete-info">{{ qrReg.athlete_name }} | {{ qrReg.athlete_unit }}</p>
+          <p class="reg-number">参赛号: {{ qrReg.registration_number }}</p>
+        </div>
+        <div class="qr-code-wrapper">
+          <img :src="qrCodeUrl" alt="检录二维码" class="qr-code" />
+          <p class="qr-hint">请出示此二维码给检录人员扫描</p>
+        </div>
+        <div class="qr-footer">
+          <el-tag :type="qrReg.is_checked_in ? 'success' : 'warning'" size="large">
+            <el-icon style="margin-right: 5px;"><Check /></el-icon>
+            {{ qrReg.is_checked_in ? '已检录' : '待检录' }}
+          </el-tag>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="qrDialogVisible = false">关闭</el-button>
       </template>
     </el-dialog>
   </div>
@@ -125,8 +177,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Award } from '@element-plus/icons-vue'
-import { registrationsApi, sportsApi } from '../../api'
+import { Award, Check } from '@element-plus/icons-vue'
+import { registrationsApi, sportsApi, checkinApi } from '../../api'
 
 const loading = ref(false)
 const registrations = ref([])
@@ -137,6 +189,9 @@ const newSportId = ref(null)
 const availableSports = ref([])
 const detailDialogVisible = ref(false)
 const selectedReg = ref(null)
+const qrDialogVisible = ref(false)
+const qrReg = ref(null)
+const qrCodeUrl = ref('')
 
 const filteredRegistrations = computed(() => {
   if (!statusFilter.value) {
@@ -243,6 +298,15 @@ const showRegDetail = (reg) => {
   detailDialogVisible.value = true
 }
 
+const showQRCode = async (reg) => {
+  qrReg.value = reg
+  qrDialogVisible.value = true
+  
+  if (reg.checkin_token) {
+    qrCodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(reg.checkin_token)}`
+  }
+}
+
 onMounted(() => {
   fetchRegistrations()
 })
@@ -283,5 +347,59 @@ onMounted(() => {
 
 .text-muted {
   color: #909399;
+}
+
+.qr-dialog-content {
+  text-align: center;
+  padding: 10px;
+}
+
+.qr-header {
+  margin-bottom: 20px;
+}
+
+.qr-header h3 {
+  margin: 0 0 10px 0;
+  font-size: 20px;
+  color: #303133;
+}
+
+.qr-header .athlete-info {
+  margin: 0 0 5px 0;
+  color: #606266;
+  font-size: 14px;
+}
+
+.qr-header .reg-number {
+  margin: 0;
+  color: #409eff;
+  font-weight: bold;
+  font-size: 16px;
+}
+
+.qr-code-wrapper {
+  padding: 20px;
+  background-color: #f5f7fa;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.qr-code {
+  width: 256px;
+  height: 256px;
+  border: 4px solid white;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+.qr-hint {
+  margin: 15px 0 0 0;
+  color: #909399;
+  font-size: 14px;
+}
+
+.qr-footer {
+  display: flex;
+  justify-content: center;
 }
 </style>

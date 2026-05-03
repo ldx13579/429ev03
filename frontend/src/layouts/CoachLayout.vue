@@ -25,6 +25,10 @@
           <el-icon><Edit /></el-icon>
           <span>成绩录入</span>
         </el-menu-item>
+        <el-menu-item index="/coach/checkin">
+          <el-icon><Tickets /></el-icon>
+          <span>检录管理</span>
+        </el-menu-item>
         <el-menu-item index="/coach/standings">
           <el-icon><Medal /></el-icon>
           <span>奖牌榜</span>
@@ -67,7 +71,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Trophy, HomeFilled, DocumentChecked, List, SwitchButton, Edit, Medal, Bell, ChatDotRound } from '@element-plus/icons-vue'
+import { Trophy, HomeFilled, DocumentChecked, List, SwitchButton, Edit, Medal, Bell, ChatDotRound, Tickets } from '@element-plus/icons-vue'
 import { authApi, messagesApi } from '../api'
 
 const route = useRoute()

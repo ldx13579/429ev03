@@ -94,4 +94,23 @@ export const declarationsApi = {
   checkRequired: () => api.get('/declarations/check-required')
 }
 
+export const checkinApi = {
+  getCheckinRegistrations: (sportId) => api.get(`/checkin/sports/${sportId}/registrations`),
+  scanCheckin: (token) => api.post(`/checkin/scan/${token}`),
+  manualCheckin: (registrationId) => api.post(`/checkin/manual/${registrationId}`),
+  cancelCheckin: (registrationId) => api.post(`/checkin/cancel/${registrationId}`),
+  getMyCheckinStatus: (sportId) => api.get(`/checkin/my-status/${sportId}`)
+}
+
+export const teamRegistrationsApi = {
+  getRelaySports: () => api.get('/team-registrations/relay-sports'),
+  getTeamRegistrations: (sportId, status) => api.get('/team-registrations', { params: { sport_id: sportId, status } }),
+  createTeamRegistration: (data) => api.post('/team-registrations', data),
+  getTeamRegistration: (id) => api.get(`/team-registrations/${id}`),
+  approveTeamRegistration: (id) => api.post(`/team-registrations/${id}/approve`),
+  rejectTeamRegistration: (id) => api.post(`/team-registrations/${id}/reject`),
+  addAthlete: (id, athleteId) => api.post(`/team-registrations/${id}/add-athlete`, { athlete_id: athleteId }),
+  removeAthlete: (teamId, regId) => api.post(`/team-registrations/${teamId}/remove-athlete/${regId}`)
+}
+
 export default api
