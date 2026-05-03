@@ -72,8 +72,8 @@ def create_team_registration():
         return jsonify({'error': '部分运动员不存在'}), 404
     
     units = list(set([a.unit for a in athletes]))
-    if len(units) > sport.max_units:
-        return jsonify({'error': f'该项目最多允许 {sport.max_units} 个单位组合报名'}), 400
+    if len(units) > 2:
+        return jsonify({'error': '接力赛最多允许 2 个单位组合报名'}), 400
     
     for athlete in athletes:
         existing = Registration.query.filter_by(
@@ -200,11 +200,10 @@ def add_athlete_to_team(team_reg_id):
     if not athlete:
         return jsonify({'error': '运动员不存在'}), 404
     
-    sport = Sport.query.get(team_reg.sport_id)
     existing_units = team_reg.get_units()
     
-    if athlete.unit not in existing_units and len(existing_units) >= sport.max_units:
-        return jsonify({'error': f'已达到最大单位数限制 ({sport.max_units})'}), 400
+    if athlete.unit not in existing_units and len(existing_units) >= 2:
+        return jsonify({'error': '已达到最大单位数限制 (2)'}), 400
     
     existing = Registration.query.filter_by(
         user_id=athlete_id,

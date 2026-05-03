@@ -56,6 +56,19 @@ def enter_result():
     if registration.status != 'confirmed':
         return jsonify({'error': '只能录入已确认报名的成绩'}), 400
     
+    sport = Sport.query.get(registration.sport_id)
+    if sport and sport.checkin_required:
+        if not registration.is_checked_in:
+            return jsonify({
+                'error': '该运动员未检录，无法录入成绩。请先完成检录。'
+            }), 400
+        
+        if sport.event_time and registration.checked_in_at:
+            if registration.checked_in_at > sport.event_time:
+                return jsonify({
+                    'error': '检录时间晚于比赛开始时间，成绩无效。'
+                }), 400
+    
     existing_result = Result.query.filter_by(registration_id=registration_id).first()
     
     score = data.get('score', '')

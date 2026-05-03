@@ -340,6 +340,15 @@ class TeamStanding(db.Model):
             if not reg:
                 continue
             
+            sport = Sport.query.get(result.sport_id)
+            if sport and sport.checkin_required:
+                if not reg.is_checked_in:
+                    continue
+                
+                if sport.event_time and reg.checked_in_at:
+                    if reg.checked_in_at > sport.event_time:
+                        continue
+            
             if reg.team_registration_id:
                 team_reg = TeamRegistration.query.get(reg.team_registration_id)
                 if team_reg:
@@ -347,10 +356,9 @@ class TeamStanding(db.Model):
                     if unit_shares:
                         share_count = len(unit_shares)
                         points_per_unit = int(result.total_points / share_count)
-                        medal_count_per_unit = 1 if share_count == 1 else 0
                         
                         for unit, share in unit_shares.items():
-                            add_unit_stats(unit, points_per_unit, result.medal_type if medal_count_per_unit else None)
+                            add_unit_stats(unit, points_per_unit, result.medal_type)
                     continue
             
             user = User.query.get(result.user_id)

@@ -46,8 +46,16 @@ def scan_checkin(token):
             'registration': registration.to_dict()
         })
     
+    sport = Sport.query.get(registration.sport_id)
+    checkin_time = datetime.utcnow()
+    if sport and sport.event_time:
+        if checkin_time > sport.event_time:
+            return jsonify({
+                'error': '比赛已开始，无法检录。检录时间已截止。'
+            }), 400
+    
     registration.is_checked_in = True
-    registration.checked_in_at = datetime.utcnow()
+    registration.checked_in_at = checkin_time
     db.session.commit()
     
     user = User.query.get(registration.user_id)
@@ -84,8 +92,16 @@ def manual_checkin(registration_id):
             'registration': registration.to_dict()
         })
     
+    sport = Sport.query.get(registration.sport_id)
+    checkin_time = datetime.utcnow()
+    if sport and sport.event_time:
+        if checkin_time > sport.event_time:
+            return jsonify({
+                'error': '比赛已开始，无法检录。检录时间已截止。'
+            }), 400
+    
     registration.is_checked_in = True
-    registration.checked_in_at = datetime.utcnow()
+    registration.checked_in_at = checkin_time
     db.session.commit()
     
     user = User.query.get(registration.user_id)
